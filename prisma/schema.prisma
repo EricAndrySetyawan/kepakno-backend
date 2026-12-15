@@ -1,0 +1,507 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== USER MODELS ====================
+
+model User {
+  userId          Int       @id @default(autoincrement()) @map("user_id")
+  namaLengkap     String    @map("nama_lengkap") @db.VarChar(255)
+  email           String    @unique @db.VarChar(255)
+  password        String    @db.VarChar(255)
+  nomorHp         String    @map("nomor_hp") @db.VarChar(20)
+  alamat          String?   @db.LongText
+  fotoProfile     String?   @map("foto_profil") @db.VarChar(255)
+  role            String    @default("pelanggan") @db.VarChar(50) // admin, pelanggan, driver
+  status          String    @default("aktif") @db.VarChar(50) // aktif, nonaktif, suspend
+  isDeleted       Boolean   @default(false) @map("is_deleted")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  sessions        UserSession[]
+  addresses       AlamatTambahan[]
+  subscriptions   Langganan[]
+  orders          Pesanan[]
+  payments        Pembayaran[]
+  ratings         Rating[]
+  wishlists       Wishlist[]
+  notifications   Notifikasi[]
+  supportTickets  CustomerSupport[]
+  apiKeys         ApiKey[]
+  adminLogs       AdminLog[]
+  securityLogs    SecurityLog[]
+
+  @@index([email])
+  @@index([role])
+  @@index([isDeleted])
+}
+
+model UserSession {
+  sessionId       Int       @id @default(autoincrement()) @map("session_id")
+  userId          Int       @map("user_id")
+  loginAt         DateTime  @map("login_at")
+  logoutAt        DateTime? @map("logout_at")
+  tokenJti        String    @map("token_jti") @db.VarChar(255)
+  ipAddress       String    @map("ip_address") @db.VarChar(50)
+  userAgent       String    @map("user_agent") @db.VarChar(255)
+  status          String    @default("aktif") @db.VarChar(50)
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  user            User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+}
+
+model AlamatTambahan {
+  alamatId        Int       @id @default(autoincrement()) @map("alamat_id")
+  userId          Int       @map("user_id")
+  label           String    @db.VarChar(50)
+  alamatLengkap   String    @map("alamat_lengkap") @db.LongText
+  kota            String    @db.VarChar(100)
+  provinsi        String    @db.VarChar(100)
+  kodePOS         String    @map("kode_pos") @db.VarChar(10)
+  isDefault       Boolean   @default(false) @map("is_default")
+  isDeleted       Boolean   @default(false) @map("is_deleted")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  user            User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isDefault])
+}
+
+// ==================== PRODUCT MODELS ====================
+
+model PaketCatering {
+  paketId         Int       @id @default(autoincrement()) @map("paket_id")
+  namaPaket       String    @map("nama_paket") @db.VarChar(255)
+  jenisPaket      String    @map("jenis_paket") @db.VarChar(50) // harian, mingguan, bulanan
+  harga           Decimal   @db.Decimal(12, 2)
+  deskripsi       String?   @db.LongText
+  isDeleted       Boolean   @default(false) @map("is_deleted")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  menus           MenuHarian[]
+  subscriptions   Langganan[]
+
+  @@index([jenisPaket])
+  @@index([isDeleted])
+}
+
+model KategoriMenu {
+  kategoriId      Int       @id @default(autoincrement()) @map("kategori_id")
+  namaKategori    String    @map("nama_kategori") @db.VarChar(100) @unique
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  menus           MenuHarian[]
+
+  @@index([namaKategori])
+}
+
+model MenuHarian {
+  menuId          Int       @id @default(autoincrement()) @map("menu_id")
+  paketId         Int       @map("paket_id")
+  kategoriId      Int       @map("kategori_id")
+  tanggalMenu     DateTime  @map("tanggal_menu") @db.Date
+  namaMenu        String    @map("nama_menu") @db.VarChar(255)
+  deskripsi       String?   @db.LongText
+  hargaMenu       Decimal   @map("harga_menu") @db.Decimal(12, 2)
+  stok            Int       @default(0)
+  fotoMenu        String?   @map("foto_menu") @db.VarChar(500)
+  isDeleted       Boolean   @default(false) @map("is_deleted")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  paket           PaketCatering @relation(fields: [paketId], references: [paketId], onDelete: Cascade)
+  kategori        KategoriMenu  @relation(fields: [kategoriId], references: [kategoriId], onDelete: Cascade)
+  detailPesanan   DetailPesanan[]
+
+  @@index([paketId])
+  @@index([kategoriId])
+  @@index([tanggalMenu])
+  @@index([isDeleted])
+}
+
+// ==================== SUBSCRIPTION MODELS ====================
+
+model Langganan {
+  langgananId     Int       @id @default(autoincrement()) @map("langganan_id")
+  userId          Int       @map("user_id")
+  paketId         Int       @map("paket_id")
+  tanggalMulai    DateTime  @map("tanggal_mulai") @db.Date
+  tanggalSelesai  DateTime  @map("tanggal_selesai") @db.Date
+  statusLangganan String    @map("status_langganan") @db.VarChar(50) // pending, aktif, selesai, dibatalkan
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  user            User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  paket           PaketCatering @relation(fields: [paketId], references: [paketId], onDelete: Cascade)
+  pauses          PauseLangganan[]
+  renewals        SubscriptionRenewal[]
+
+  @@index([userId])
+  @@index([paketId])
+  @@index([statusLangganan])
+}
+
+model PauseLangganan {
+  pauseId         Int       @id @default(autoincrement()) @map("pause_id")
+  langgananId     Int       @map("langganan_id")
+  tanggalMulaiPause DateTime @map("tanggal_mulai_pause") @db.Date
+  tanggalSelesaiPause DateTime @map("tanggal_selesai_pause") @db.Date
+  alasan          String?   @db.LongText
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  langganan       Langganan @relation(fields: [langgananId], references: [langgananId], onDelete: Cascade)
+
+  @@index([langgananId])
+}
+
+model SubscriptionRenewal {
+  renewalId       Int       @id @default(autoincrement()) @map("renewal_id")
+  langgananId     Int       @map("langganan_id")
+  durasi          String    @db.VarChar(50) // harian, mingguan, bulanan
+  tanggalRenewal  DateTime  @map("tanggal_renewal") @db.Date
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  langganan       Langganan @relation(fields: [langgananId], references: [langgananId], onDelete: Cascade)
+
+  @@index([langgananId])
+}
+
+// ==================== ORDER MODELS ====================
+
+model Pesanan {
+  pesananId       Int       @id @default(autoincrement()) @map("pesanan_id")
+  userId          Int       @map("user_id")
+  tanggalPesanan  DateTime  @map("tanggal_pesanan") @db.DateTime
+  statusPesanan   String    @map("status_pesanan") @db.VarChar(50) // pending, dikonfirmasi, diproses, siap_dikirim, dalam_pengiriman, diterima, dibatalkan
+  totalHarga      Decimal   @map("total_harga") @db.Decimal(12, 2)
+  catatan         String?   @db.LongText
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  user            User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  details         DetailPesanan[]
+  invoice         Invoice?
+  pembayaran      Pembayaran[]
+  statusHistory   RiwayatStatusPesanan[]
+  pengiriman      Pengiriman?
+  rating          Rating?
+
+  @@index([userId])
+  @@index([statusPesanan])
+  @@index([tanggalPesanan])
+}
+
+model DetailPesanan {
+  detailId        Int       @id @default(autoincrement()) @map("detail_id")
+  pesananId       Int       @map("pesanan_id")
+  menuId          Int       @map("menu_id")
+  jumlah          Int
+  hargaSatuan     Decimal   @map("harga_satuan") @db.Decimal(12, 2)
+  subtotal        Decimal   @db.Decimal(12, 2)
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  pesanan         Pesanan   @relation(fields: [pesananId], references: [pesananId], onDelete: Cascade)
+  menu            MenuHarian @relation(fields: [menuId], references: [menuId], onDelete: Cascade)
+
+  @@index([pesananId])
+  @@index([menuId])
+}
+
+model RiwayatStatusPesanan {
+  riwayatId       Int       @id @default(autoincrement()) @map("riwayat_id")
+  pesananId       Int       @map("pesanan_id")
+  statusLama      String    @map("status_lama") @db.VarChar(50)
+  statusBaru      String    @map("status_baru") @db.VarChar(50)
+  catatan         String?   @db.LongText
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  pesanan         Pesanan   @relation(fields: [pesananId], references: [pesananId], onDelete: Cascade)
+
+  @@index([pesananId])
+}
+
+// ==================== PAYMENT MODELS ====================
+
+model Invoice {
+  invoiceId       Int       @id @default(autoincrement()) @map("invoice_id")
+  pesananId       Int       @unique @map("pesanan_id")
+  nomorInvoice    String    @map("nomor_invoice") @unique @db.VarChar(50)
+  tanggalInvoice  DateTime  @map("tanggal_invoice") @db.DateTime
+  jatuhTempo      DateTime  @map("jatuh_tempo") @db.DateTime
+  totalTagihan    Decimal   @map("total_tagihan") @db.Decimal(12, 2)
+  status          String    @default("belum_lunas") @db.VarChar(50) // belum_lunas, lunas, sebagian_lunas
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  pesanan         Pesanan   @relation(fields: [pesananId], references: [pesananId], onDelete: Cascade)
+  pembayaran      Pembayaran[]
+
+  @@index([pesananId])
+  @@index([status])
+}
+
+model Pembayaran {
+  pembayaranId    Int       @id @default(autoincrement()) @map("pembayaran_id")
+  pesananId       Int       @map("pesanan_id")
+  invoiceId       Int       @map("invoice_id")
+  userId          Int       @map("user_id")
+  metodePembayaran String   @map("metode_pembayaran") @db.VarChar(50)
+  jumlah          Decimal   @db.Decimal(12, 2)
+  buktiPembayaran String?   @map("bukti_pembayaran") @db.VarChar(255)
+  statusPembayaran String   @map("status_pembayaran") @db.VarChar(50) // menunggu_verifikasi, lunas, ditolak, dibatalkan
+  tanggalPembayaran DateTime? @map("tanggal_pembayaran") @db.DateTime
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  pesanan         Pesanan   @relation(fields: [pesananId], references: [pesananId], onDelete: Cascade)
+  invoice         Invoice   @relation(fields: [invoiceId], references: [invoiceId], onDelete: Cascade)
+  user            User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  gateway         PaymentGateway?
+
+  @@index([pesananId])
+  @@index([userId])
+  @@index([statusPembayaran])
+}
+
+model PaymentGateway {
+  gatewayId       Int       @id @default(autoincrement()) @map("gateway_id")
+  pembayaranId    Int       @unique @map("pembayaran_id")
+  provider        String    @db.VarChar(50) // midtrans, xendit, etc
+  referensiId     String    @map("referensi_id") @unique @db.VarChar(100)
+  responseCode    String?   @map("response_code") @db.VarChar(50)
+  responseMessage String?   @map("response_message") @db.LongText
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  pembayaran      Pembayaran @relation(fields: [pembayaranId], references: [pembayaranId], onDelete: Cascade)
+
+  @@index([pembayaranId])
+  @@index([provider])
+}
+
+// ==================== DELIVERY MODELS ====================
+
+model Driver {
+  driverId        Int       @id @default(autoincrement()) @map("driver_id")
+  userId          Int       @map("user_id")
+  nomorSim        String    @map("nomor_sim") @unique @db.VarChar(50)
+  nomorKendaraan  String    @map("nomor_kendaraan") @unique @db.VarChar(50)
+  statusDriver    String    @map("status_driver") @db.VarChar(50) // aktif, nonaktif, suspend
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  pengiriman      Pengiriman[]
+
+  @@index([statusDriver])
+}
+
+model Pengiriman {
+  pengirimanId     Int       @id @default(autoincrement()) @map("pengiriman_id")
+  pesananId       Int       @unique @map("pesanan_id")
+  driverId        Int?      @map("driver_id")
+  statusPengiriman String   @map("status_pengiriman") @db.VarChar(50) // terjadwal, dalam_pengiriman, diterima, gagal
+  tanggalPengiriman DateTime? @map("tanggal_pengiriman") @db.DateTime
+  tanggalTerima   DateTime? @map("tanggal_terima") @db.DateTime
+  lokasiBayangan  String?   @map("lokasi_bayangan") @db.VarChar(500)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  pesanan         Pesanan   @relation(fields: [pesananId], references: [pesananId], onDelete: Cascade)
+  driver          Driver?   @relation(fields: [driverId], references: [driverId], onDelete: SetNull)
+
+  @@index([pesananId])
+  @@index([driverId])
+  @@index([statusPengiriman])
+}
+
+// ==================== REFUND & SUPPORT MODELS ====================
+
+model Refund {
+  refundId        Int       @id @default(autoincrement()) @map("refund_id")
+  pesananId       Int       @map("pesanan_id")
+  pembayaranId    Int       @map("pembayaran_id")
+  userId          Int       @map("user_id")
+  alasanRefund    String    @map("alasan_refund") @db.LongText
+  jumlahRefund    Decimal   @map("jumlah_refund") @db.Decimal(12, 2)
+  statusRefund    String    @map("status_refund") @db.VarChar(50) // diajukan, diproses, disetujui, ditolak, selesai
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@index([pesananId])
+  @@index([userId])
+  @@index([statusRefund])
+}
+
+model CustomerSupport {
+  ticketId        Int       @id @default(autoincrement()) @map("ticket_id")
+  userId          Int       @map("user_id")
+  subjek          String    @db.VarChar(255)
+  pesan           String    @db.LongText
+  status          String    @default("terbuka") @db.VarChar(50) // terbuka, diproses, selesai
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  user            User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+}
+
+// ==================== MARKETING MODELS ====================
+
+model Voucher {
+  voucherId       Int       @id @default(autoincrement()) @map("voucher_id")
+  kodeVoucher     String    @map("kode_voucher") @unique @db.VarChar(50)
+  diskonPersen    Int       @map("diskon_persen")
+  tanggalMulai    DateTime  @map("tanggal_mulai") @db.Date
+  tanggalSelesai  DateTime  @map("tanggal_selesai") @db.Date
+  status          String    @default("aktif") @db.VarChar(50) // aktif, nonaktif
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@index([kodeVoucher])
+  @@index([status])
+}
+
+model PromoBanner {
+  bannerId        Int       @id @default(autoincrement()) @map("banner_id")
+  judul           String    @db.VarChar(255)
+  deskripsi       String?   @db.LongText
+  gambarBanner    String    @map("gambar_banner") @db.VarChar(255)
+  tanggalMulai    DateTime  @map("tanggal_mulai") @db.Date
+  tanggalSelesai  DateTime  @map("tanggal_selesai") @db.Date
+  status          String    @default("aktif") @db.VarChar(50) // aktif, nonaktif
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@index([status])
+}
+
+// ==================== REVIEW & WISHLIST MODELS ====================
+
+model Rating {
+  ratingId        Int       @id @default(autoincrement()) @map("rating_id")
+  userId          Int       @map("user_id")
+  pesananId       Int       @unique @map("pesanan_id")
+  nilai           Int // 1-5
+  ulasan          String?   @db.LongText
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  user            User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  pesanan         Pesanan   @relation(fields: [pesananId], references: [pesananId], onDelete: Cascade)
+
+  @@unique([pesananId])
+  @@index([userId])
+  @@index([nilai])
+}
+
+model Wishlist {
+  wishlistId      Int       @id @default(autoincrement()) @map("wishlist_id")
+  userId          Int       @map("user_id")
+  paketId         Int       @map("paket_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  user            User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@unique([userId, paketId])
+  @@index([userId])
+}
+
+// ==================== NOTIFICATION & SETTINGS MODELS ====================
+
+model Notifikasi {
+  notifikasiId    Int       @id @default(autoincrement()) @map("notifikasi_id")
+  userId          Int       @map("user_id")
+  jenisNotifikasi String    @map("jenis_notifikasi") @db.VarChar(50) // pembayaran, pesanan, promo, pengiriman
+  pesan           String    @db.LongText
+  status          String    @default("belum_dibaca") @db.VarChar(50) // belum_dibaca, dibaca
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  user            User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+}
+
+model JadwalOperasional {
+  jadwalId        Int       @id @default(autoincrement()) @map("jadwal_id")
+  hari            String    @db.VarChar(50) // Senin-Minggu
+  jamBuka         String    @map("jam_buka") @db.VarChar(10)
+  jamTutup        String    @map("jam_tutup") @db.VarChar(10)
+  statusOperasional String  @map("status_operasional") @db.VarChar(50) // buka, tutup, libur
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@unique([hari])
+}
+
+model ApiKey {
+  keyId           Int       @id @default(autoincrement()) @map("key_id")
+  userId          Int       @map("user_id")
+  namaAplikasi    String    @map("nama_aplikasi") @db.VarChar(255)
+  apiKey          String    @unique @db.VarChar(255)
+  status          String    @default("aktif") @db.VarChar(50)
+  expiredAt       DateTime? @map("expired_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  user            User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+}
+
+// ==================== LOG MODELS ====================
+
+model AdminLog {
+  logId           Int       @id @default(autoincrement()) @map("log_id")
+  adminId         Int       @map("admin_id")
+  aktivitas       String    @db.VarChar(255)
+  detail          String?   @db.LongText
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  admin           User      @relation(fields: [adminId], references: [userId], onDelete: Cascade)
+
+  @@index([adminId])
+  @@index([createdAt])
+}
+
+model SecurityLog {
+  securityLogId   Int       @id @default(autoincrement()) @map("security_log_id")
+  userId          Int?      @map("user_id")
+  jenis           String    @db.VarChar(50) // login, failed_login, password_change, etc
+  ipAddress       String    @map("ip_address") @db.VarChar(50)
+  userAgent       String    @map("user_agent") @db.VarChar(500)
+  detail          String?   @db.LongText
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([jenis])
+  @@index([createdAt])
+}
+
+model AnalyticsEvent {
+  eventId         Int       @id @default(autoincrement()) @map("event_id")
+  eventName       String    @map("event_name") @db.VarChar(100)
+  userId          Int?      @map("user_id")
+  eventData       String    @map("event_data") @db.Json
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([eventName])
+  @@index([userId])
+}
